@@ -1,0 +1,20 @@
+{
+  "mcpServers": {
+    "Rag_Skills": {
+      "command": "/Users/<username>/mcp_rag/venv/bin/python",
+      "args": [
+        "/Users/<username>/mcp_rag/server.py"
+      ],
+      "env": {
+        "PYTHONUNBUFFERED": "1",
+        "PROJECT_HASH": "mcp_test",
+        "QDRANT_HOST": "192.168.1.200",
+        "QDRANT_PORT": "6333",
+        "MAX_RESULTS": "5",
+        "CHUNK_SIZE": "600",
+        "CHUNK_OVERLAP": "100",
+        "LOCAL_MODELS_DIR": "/Users/<username>/mcp_rag/models"
+      }
+    }
+  }
+}
