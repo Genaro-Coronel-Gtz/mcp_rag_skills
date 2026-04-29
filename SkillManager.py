@@ -21,7 +21,7 @@ QDRANT_PORT = int(os.getenv("QDRANT_PORT", "6333"))
 MAX_RESULTS = int(os.getenv("MAX_RESULTS", "5"))
 CHUNK_SIZE = int(os.getenv("CHUNK_SIZE", "600"))
 CHUNK_OVERLAP = int(os.getenv("CHUNK_OVERLAP", "100"))
-LOCAL_MODELS_DIR = os.getenv("LOCAL_MODELS_DIR", os.path.expanduser("/Users/genaro_coronel/Lab/mcp_rag/models"))
+LOCAL_MODELS_DIR = os.getenv("LOCAL_MODELS_DIR", os.path.expanduser(".antflow/local_models"))
 PROJECT_HASH = os.getenv("PROJECT_HASH", "RAG_MCP")
 
 # Constantes hardcodeadas
@@ -32,6 +32,21 @@ RANKER_MODEL = "ms-marco-MiniLM-L-12-v2"
 def ensure_antflow_directories():
     """Asegura que existan los directorios necesarios para los modelos locales"""
     os.makedirs(LOCAL_MODELS_DIR, exist_ok=True)
+
+
+def sanitize_for_json(obj):
+    """Convierte tipos NumPy a tipos nativos de Python para serialización JSON."""
+    if isinstance(obj, dict):
+        return {k: sanitize_for_json(v) for k, v in obj.items()}
+    elif isinstance(obj, list):
+        return [sanitize_for_json(i) for i in obj]
+    elif isinstance(obj, np.floating):
+        return float(obj)
+    elif isinstance(obj, np.integer):
+        return int(obj)
+    elif isinstance(obj, np.ndarray):
+        return obj.tolist()
+    return obj
 
 
 def load_transformer_model(model_id):
@@ -130,33 +145,19 @@ class SkillManager:
 
 
 
-    def sanitize_for_json(obj):
-        """Convierte tipos NumPy a tipos nativos de Python para serialización JSON."""
-        if isinstance(obj, dict):
-            return {k: sanitize_for_json(v) for k, v in obj.items()}
-        elif isinstance(obj, list):
-            return [sanitize_for_json(i) for i in obj]
-        elif isinstance(obj, np.floating):
-            return float(obj)
-        elif isinstance(obj, np.integer):
-            return int(obj)
-        elif isinstance(obj, np.ndarray):
-            return obj.tolist()
-        return obj
-
     def _load_models_if_needed(self):
         """Carga los modelos de forma lazy cuando se necesitan por primera vez."""
         if self._models_loaded:
             return
 
         try:
-            print("Loading embedding model...", file=sys.stderr)
+            #print("Loading embedding model...", file=sys.stderr)
             self.embedding_model = load_transformer_model(EMBEDDING_MODEL)
 
             try:
-                print("Loading ranker model...", file=sys.stderr)
+                #print("Loading ranker model...", file=sys.stderr)
                 self.ranker = load_ranker_model(RANKER_MODEL)
-                print("Models loaded successfully", file=sys.stderr)
+                #print("Models loaded successfully", file=sys.stderr)
             except Exception as e:
                 print(f"Warning loading ranker: {e}", file=sys.stderr)
                 self.ranker = None
@@ -240,15 +241,23 @@ class SkillManager:
         return {"success": True}
 
     def search_skills(self, query: str, active_skills_ids: List[str], top_k: int = 5) -> List[Dict[str, Any]]:
+        print(f"SKILL DEBUG: search_skills called with query='{query}', active_skills={active_skills_ids}, top_k={top_k}", file=sys.stderr)
+        print(f"SKILL DEBUG: enabled={self.enabled}, embedding_model={self.embedding_model is not None}", file=sys.stderr)
+        
         if not self.enabled:
+            print("SKILL DEBUG: Returning empty - not enabled", file=sys.stderr)
             return []
 
         self._load_models_if_needed()
         if not self.embedding_model:
+            print("SKILL DEBUG: Returning empty - no embedding model", file=sys.stderr)
             return []
 
         try:
             v = self.embedding_model.encode(query, show_progress_bar=False).tolist()
+            print(f"SKILL DEBUG: Query vector length={len(v)}", file=sys.stderr)
+            print(f"SKILL DEBUG: Collection name={self.collection_name}", file=sys.stderr)
+            
             hits = self.q_client.query_points(
                 collection_name=self.collection_name,
                 query=v,
@@ -262,7 +271,9 @@ class SkillManager:
                 with_payload=True
             ).points
 
+            print(f"SKILL DEBUG: Found {len(hits)} hits from Qdrant", file=sys.stderr)
             if not hits:
+                print("SKILL DEBUG: No hits found, returning empty", file=sys.stderr)
                 return []
 
             if not self.ranker:

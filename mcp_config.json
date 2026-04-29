@@ -13,7 +13,7 @@
         "MAX_RESULTS": "5",
         "CHUNK_SIZE": "600",
         "CHUNK_OVERLAP": "100",
-        "LOCAL_MODELS_DIR": "/Users/<username>/mcp_rag/models"
+        "LOCAL_MODELS_DIR": "/Users/<username>/.antflow"
       }
     }
   }
